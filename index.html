@@ -9,6 +9,7 @@
         />
         <base href="" />
         <link rel="stylesheet" href="./index.css" />
+        <link rel="stylesheet" href="./reel-player.css" />
 
         <!--
             The viewer fills whatever contains it. In the standalone document that is the page,
@@ -173,8 +174,15 @@
 
             // the viewer builds its own subtree (canvas, ui, icons) inside the container; the
             // standalone document's container is the page itself
-            createViewer({ container: document.body, settings, ...options });
+            // createViewer is async and returns a handle {app, state, events,
+            // seek, ...} (not the Viewer instance). Resolve the promise before
+            // exposing it, so reel-player.js never sees the pending promise.
+            createViewer({ container: document.body, settings, ...options }).then((viewer) => {
+                window.__ctViewer = viewer;
+            });
         </script>
+        <!-- 180s studio reel player (adds a Play mode; default hero load untouched) -->
+        <script type="module" src="./reel-player.js"></script>
         <!-- 4B hybrid skybox: mounts skydome.glb + sky-8k.webp behind the splats -->
         <script type="module" src="./skydome-mount.js"></script>
     </body>

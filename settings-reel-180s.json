@@ -1,0 +1,190 @@
+{
+  "version": 2,
+  "tonemapping": "aces",
+  "highPrecisionRendering": false,
+  "background": {
+    "color": [
+      0,
+      0,
+      0
+    ]
+  },
+  "postEffectSettings": {
+    "sharpness": {
+      "enabled": false,
+      "amount": 0
+    },
+    "bloom": {
+      "enabled": false,
+      "intensity": 0.1,
+      "blurLevel": 2
+    },
+    "grading": {
+      "enabled": false,
+      "brightness": 1,
+      "contrast": 1,
+      "saturation": 1,
+      "tint": [
+        1,
+        1,
+        1
+      ]
+    },
+    "vignette": {
+      "enabled": false,
+      "intensity": 0.5,
+      "inner": 0.3,
+      "outer": 0.75,
+      "curvature": 1
+    },
+    "fringing": {
+      "enabled": false,
+      "intensity": 0.5
+    }
+  },
+  "cameras": [
+    {
+      "initial": {
+        "position": [
+          13.002,
+          -6.0,
+          30.005
+        ],
+        "target": [
+          17,
+          -1,
+          0
+        ],
+        "fov": 84.87
+      }
+    }
+  ],
+  "annotations": [],
+  "startMode": "animTrack",
+  "animTracks": [
+    {
+      "name": "cosmic-tower-reel-180s",
+      "duration": 180,
+      "frameRate": 30,
+      "loopMode": "none",
+      "interpolation": "spline",
+      "smoothness": 1,
+      "keyframes": {
+        "times": [
+          0,
+          750,
+          750,
+          1650,
+          1650,
+          2700,
+          2700,
+          3600,
+          3600,
+          4650,
+          4650,
+          5040,
+          5400
+        ],
+        "values": {
+          "position": [
+            13.002,
+            -6.0,
+            30.005,
+            5.057,
+            -3.827,
+            26.826,
+            -0.989,
+            -8.047,
+            24.765,
+            6.297,
+            -8.53,
+            22.862,
+            9.281,
+            -0.668,
+            22.954,
+            22.617,
+            -2.689,
+            25.186,
+            22.438,
+            -0.751,
+            27.975,
+            8.673,
+            -6.483,
+            25.629,
+            2.753,
+            -6.184,
+            21.122,
+            21.473,
+            -5.804,
+            31.83,
+            8.815,
+            -6.504,
+            28.544,
+            13.002,
+            -6.0,
+            30.005,
+            12.941,
+            -6.077,
+            30.464
+          ],
+          "target": [
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            11,
+            -7,
+            4,
+            11,
+            -7,
+            4,
+            18,
+            0,
+            -1,
+            18,
+            2,
+            -1,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0,
+            17,
+            -1,
+            0
+          ],
+          "fov": [
+            84.87,
+            82.0,
+            60.0,
+            58.0,
+            66.0,
+            68.0,
+            78.0,
+            80.0,
+            84.87,
+            84.87,
+            84.87,
+            84.87,
+            84.87
+          ]
+        }
+      }
+    }
+  ]
+}
