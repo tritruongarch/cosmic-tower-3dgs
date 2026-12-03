@@ -2,31 +2,47 @@
 /**
  * Cosmic Tower 180s studio reel — frame-by-frame capture for Trí's laptop.
  *
+ * v2 (3/12/2026): fixed the v1 crash (require() in a .mjs file), locked the
+ * settle to 16 rAFs, and added a self-verifying warm-up. See "Why 16 rAF"
+ * and "Dark-sky flip" below — both were found live on the VM run 3/12.
+ *
  * Method (Neon-confirmed 3/12/2026): animTrack + window.scrubTo(t) + screenshot.
  * setCameraState is NOT used — it silently drops FOV in orbit mode.
  * Runs HEADED (visible window) so the real GPU renders and Trí can
  * screen-record the session (OBS) for the BTS cut.
  *
- *   node capture-180s.mjs --check            # 1-pose rAF convergence check, locks raf-count.json
+ *   node capture-180s.mjs --check            # rAF convergence check, locks raf-count.json
  *   node capture-180s.mjs --shot 2           # capture one shot (resumable: existing frames are skipped)
  *   node capture-180s.mjs --all              # capture all 6 shots (~5,550 frames, ~14-19 min on a real GPU)
  *   node capture-180s.mjs --all --format jpeg# same, JPEG q95 (~2 GB total instead of ~12 GB PNG)
- *   node capture-180s.mjs --all --raf 8      # force a settle count (default: locked value, else 8)
+ *   node capture-180s.mjs --all --raf 8      # force a settle count (default: locked value, else 16)
  *   node capture-180s.mjs --all --chrome     # use installed Google Chrome instead of Playwright Chromium
  *
  * Requires: node >= 18, `npm install playwright pngjs`, `npx playwright install chromium`.
  * Track files live on the site: settings-shot01.json .. settings-shot06.json
  * (https://tritruongarch.github.io/cosmic-tower-3dgs/).
+ *
+ * Why 16 rAF (not 8): the viewer has TWO stable states. At <=12 rAFs the
+ * frame is pixel-identical but DARK (sky black, no Earth/vortex, file
+ * ~1842 KB); at >=16 rAFs it flips to the BRIGHT hero (~2175 KB) and stays.
+ * The old --check (2/4/6/8/10) "locked" 4 rAFs — that would have produced
+ * 5,550 dark frames. On a real GPU one rAF is ~16 ms, so 16 rAFs cost
+ * almost nothing (~0.3 s/frame).
+ *
+ * Dark-sky flip: right after page load the sky renders dark for a while,
+ * then flips bright. warmUp() below re-renders frame 0 until the flip is
+ * detected (brightness jumps >=1.2x and stabilises) before capturing.
  */
-const fs = require('fs');
-const path = require('path');
-const { chromium } = require('playwright');
-const { PNG } = require('pngjs');
+import fs from 'fs';
+import path from 'path';
+import { chromium } from 'playwright';
+import pkg from 'pngjs';
+const { PNG } = pkg;
 
 const BASE = 'https://tritruongarch.github.io/cosmic-tower-3dgs/';
 const VIEWPORT = { width: 1080, height: 1920 };
 const FPS = 30;
-const DEFAULT_RAF = 8;
+const DEFAULT_RAF = 16;
 
 const args = process.argv.slice(2);
 const opt = {
@@ -96,7 +112,7 @@ async function shotFrameCount(shotNo) {
 
 async function runCheck(browser) {
   const page = await openShot(browser, 1);
-  const counts = [2, 4, 6, 8, 10];
+  const counts = [4, 8, 12, 16, 20];
   const shots = [];
   for (const n of counts) {
     await page.evaluate(() => window.scrubTo(0));
@@ -119,11 +135,48 @@ async function runCheck(browser) {
   return locked;
 }
 
+async function lumOfPng(buf) {
+  const img = PNG.sync.read(buf);
+  let sum = 0, n = 0;
+  for (let i = 0; i < img.data.length; i += 64) { // every 16th pixel
+    sum += 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2];
+    n++;
+  }
+  return sum / n;
+}
+
+// The viewer renders a DARK sky for a while after page load (mean lum ~60)
+// then flips to the bright hero sky (mean lum ~97) and stays there.
+// Captures taken before the flip are unusable. Warm-up re-renders the
+// first frame until the flip is detected (relative jump + stability),
+// max 14 cycles, then proceeds regardless (logged as WARN).
+async function warmUp(page, t, rafCount) {
+  log('warm-up: waiting for sky/exposure flip (dark lum ~60 -> bright lum ~97)');
+  let first = 0, prev = 0;
+  for (let c = 1; c <= 14; c++) {
+    await page.evaluate((tt) => window.scrubTo(tt), t);
+    await waitRafs(page, rafCount);
+    const buf = await page.screenshot({ type: 'png' });
+    const lum = await lumOfPng(buf);
+    log(`warm-up cycle ${c}: meanLum ${lum.toFixed(1)}`);
+    if (lum > 85 && c === 1) { log('warm-up: already bright on cycle 1, no warm-up needed'); return true; }
+    if (c === 1) first = lum;
+    if (c >= 3 && lum >= 1.2 * first && Math.abs(lum - prev) / prev < 0.03) {
+      log(`warm-up: FLIP CONFIRMED at cycle ${c} (lum ${lum.toFixed(1)} vs first ${first.toFixed(1)})`);
+      return true;
+    }
+    prev = lum;
+  }
+  log('warm-up: WARN — no flip detected in 14 cycles; continuing anyway (eye-check first frames)');
+  return false;
+}
+
 async function runShot(browser, shotNo, rafCount) {
   const total = await shotFrameCount(shotNo);
   const dir = path.join(opt.out, `shot${String(shotNo).padStart(2, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
   const page = await openShot(browser, shotNo);
+  await warmUp(page, 0, rafCount);
   const ext = opt.format === 'jpeg' ? 'jpg' : 'png';
   const t0 = Date.now();
   let done = 0;

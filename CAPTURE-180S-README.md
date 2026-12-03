@@ -3,6 +3,10 @@
 Reel 3 phút, 6 shot, 5.550 khung hình (5.400 khung phim + 150 khung nối dissolve),
 quay từng khung bằng trình duyệt trên laptop có GPU thật — khoảng **14–19 phút**.
 
+> **Bản v2 (3/12/2026):** sửa lỗi crash bản v1 (script dùng `require()` trong file
+> `.mjs`), khóa số khung chờ ở **16 rAF** và thêm bước **warm-up tự kiểm tra**
+> (xem mục "Bẫy tối/sáng" bên dưới). Tải lại script mới trước khi chạy.
+
 ## File track đã nằm sẵn trên site
 
 `settings-shot01.json` … `settings-shot06.json` đã up lên
@@ -34,9 +38,8 @@ https://tritruongarch.github.io/cosmic-tower-3dgs/
    ```powershell
    node capture-180s.mjs --check
    ```
-   Script tự chụp cùng 1 khung sau 2/4/6/8/10 khung hình chờ, đo PSNR giữa
-   các lần chụp, và khóa con số nhỏ nhất mà ảnh đã hội tụ (> 50 dB).
-   Bình thường sẽ khóa ở **8**.
+   Script tự chụp cùng 1 khung sau 4/8/12/16/20 khung hình chờ, đo PSNR giữa
+   các lần chụp, và khóa con số nhỏ nhất mà ảnh đã hội tụ. Bình thường sẽ khóa ở **16**.
 6. Quay hết 6 shot:
    ```powershell
    node capture-180s.mjs --all
@@ -47,6 +50,18 @@ https://tritruongarch.github.io/cosmic-tower-3dgs/
 7. Kiểm bằng mắt vài khung đầu mỗi shot (đặc biệt **shot02 `frame_00000`**:
    phải là góc khít FOV 58°, người ngồi trên ban công kính hiện lớn, không
    phải góc rộng). Nếu khung nào sai, báo Muse trước khi quay tiếp.
+
+## Bẫy tối/sáng — đọc kỹ trước khi quay
+
+Màn hình viewer sau khi mở trang sẽ **tối một lúc rồi mới sáng lên** (trời đen,
+không thấy Trái Đất / mắt xoáy). Khung nào chụp lúc còn tối là **hỏng, phải
+quay lại**. Script v2 tự làm warm-up: mỗi shot nó chụp thử khung 0 nhiều lần
+cho tới khi thấy màn hình sáng lên mới bắt đầu quay thật — Trí chỉ cần nhìn
+dòng log có chữ `FLIP CONFIRMED` là yên tâm. Nếu log báo `WARN — no flip`,
+dừng lại, xem khung đầu bằng mắt rồi hãy quay tiếp.
+
+Khung ĐÚNG: trời sáng, thấy rõ mắt xoáy xanh + Trái Đất + tháp kính + người ngồi.
+Khung SAI: trời tối đen, chỉ thấy tháp mờ mờ.
 
 ## Gửi khung về cho Muse ráp phim
 
@@ -69,6 +84,6 @@ https://tritruongarch.github.io/cosmic-tower-3dgs/
 - Shot 01–05: 2 keyframe + 30 khung nối dissolve (+1,0 giây).
   Shot 06: 3 keyframe (đầu shot, về đúng hero lúc 13 giây, cuối shot).
 - 1080×1920, 30 hình/giây, startMode animTrack, spline, smoothness 1.
-- Chờ 8 khung hình sau mỗi lần `scrubTo` (khóa bằng `--check`).
+- Chờ **16 khung hình** sau mỗi lần `scrubTo` (khóa bằng `--check`).
 - Tổng: shot01 780 + shot02 930 + shot03 1080 + shot04 930 + shot05 1080
   + shot06 750 = **5.550 khung**.
