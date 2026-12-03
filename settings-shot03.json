@@ -1,0 +1,110 @@
+{
+ "version": 2,
+ "tonemapping": "aces",
+ "highPrecisionRendering": false,
+ "background": {
+  "color": [
+   0,
+   0,
+   0
+  ]
+ },
+ "postEffectSettings": {
+  "sharpness": {
+   "enabled": false,
+   "amount": 0
+  },
+  "bloom": {
+   "enabled": false,
+   "intensity": 0.1,
+   "blurLevel": 2
+  },
+  "grading": {
+   "enabled": false,
+   "brightness": 1,
+   "contrast": 1,
+   "saturation": 1,
+   "tint": [
+    1,
+    1,
+    1
+   ]
+  },
+  "vignette": {
+   "enabled": false,
+   "intensity": 0.5,
+   "inner": 0.3,
+   "outer": 0.75,
+   "curvature": 1
+  },
+  "fringing": {
+   "enabled": false,
+   "intensity": 0.5
+  }
+ },
+ "animTracks": [
+  {
+   "name": "cosmic-tower-reel-180s-shot03",
+   "duration": 36.0,
+   "frameRate": 30,
+   "loopMode": "none",
+   "interpolation": "spline",
+   "smoothness": 1,
+   "keyframes": {
+    "times": [
+     0,
+     1050,
+     1080
+    ],
+    "values": {
+     "position": [
+      9.281,
+      -0.668,
+      22.954,
+      22.617,
+      -2.689,
+      25.186,
+      23.013,
+      -2.752,
+      25.136
+     ],
+     "target": [
+      18,
+      0,
+      -1,
+      18,
+      2,
+      -1,
+      18.0,
+      2.057,
+      -1.0
+     ],
+     "fov": [
+      66.0,
+      68.0,
+      68.057
+     ]
+    }
+   }
+  }
+ ],
+ "cameras": [
+  {
+   "initial": {
+    "position": [
+     9.281,
+     -0.668,
+     22.954
+    ],
+    "target": [
+     18,
+     0,
+     -1
+    ],
+    "fov": 66.0
+   }
+  }
+ ],
+ "annotations": [],
+ "startMode": "animTrack"
+}
