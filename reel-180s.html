@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <title>Cosmic Tower — 180s Studio Reel</title>
+        <meta charset="UTF-8" />
+        <meta
+            name="description"
+            content="Cosmic Tower — a 180-second cinematic studio reel through a 3D Gaussian splat scene. Six acts: Threshold, Human Scale, Cantilever Study, Cliff and Void, Cosmic Axis, Resolution."
+        />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+        />
+        <base href="" />
+        <!-- STANDALONE 180s REEL: open this file and the reel starts by itself.
+             If opened without the reel params, reload once with them so
+             reel-player.js enters reel mode (same params as the live embed URL:
+             ?settings=settings-reel-180s.json&reel=1&noanim&noui). -->
+        <script>
+            (function () {
+                var p = new URLSearchParams(location.search);
+                if (!p.has('reel')) {
+                    p.set('settings', 'settings-reel-180s.json');
+                    p.set('reel', '1');
+                    p.set('noanim', '');
+                    p.set('noui', '');
+                    location.replace(location.pathname + '?' + p.toString());
+                }
+            })();
+            // Exit button (built later by reel-player.js) must leave this file
+            // for the site hero (./) instead of reloading this file, which
+            // would auto-enter reel mode again. Capture phase runs before the
+            // button's own handler.
+            document.addEventListener('click', function (e) {
+                var btn = e.target && e.target.closest ? e.target.closest('.ct-reel-exit') : null;
+                if (btn) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    location.href = new URL('./', location.href).href;
+                }
+            }, true);
+        </script>
+        <link rel="stylesheet" href="./index.css" />
+        <link rel="stylesheet" href="./reel-player.css" />
+
+        <!--
+            The viewer fills whatever contains it. In the standalone document that is the page,
+            so make the page fill the viewport. This lives here rather than in index.css because
+            a host page linking the stylesheet must not have its own body restyled.
+        -->
+        <style>
+            html,
+            body {
+                height: 100%;
+                margin: 0;
+                overflow: hidden;
+            }
+        </style>
+
+        <!--
+            Single injection seam. `renderViewerHtml` replaces the contents of this block to
+            supply asset urls and inline settings, so anything generating a page around the
+            viewer goes through that function rather than pattern-matching this document.
+            Left as `null` for the standalone case.
+        -->
+        <script type="application/json" id="sse-bootstrap">{"contentUrl":"index.sog"}</script>
+
+        <script type="module">
+            // Chunked-SOG loader (GitHub Pages): index.sog is stored as base64 chunks
+            // (sog/part-NN.b64) because the deploy path cannot carry binary files.
+            // Intercepts fetch('index.sog') and serves the reassembled bytes.
+            const __SOG_BYTES = 3596122;
+            const __origFetch = window.fetch.bind(window);
+            const __sogResponse = (async () => {
+                const parts = [];
+                for (let i = 0; ; i++) {
+                    const res = await __origFetch(`sog/part-${String(i).padStart(2, '0')}.b64`, { cache: 'no-store' });
+                    if (!res.ok) break;
+                    parts.push(await res.text());
+                }
+                const b64 = parts.join('').replace(/\s+/g, '');
+                const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+                if (bin.length !== __SOG_BYTES) {
+                    throw new Error(`SOG chunk reassembly mismatch: got ${bin.length}, expected ${__SOG_BYTES}`);
+                }
+                return new Response(bin, { headers: { 'Content-Type': 'application/octet-stream' } });
+            })();
+            window.fetch = (input, init) => {
+                const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+                if (typeof u === 'string' && u.endsWith('index.sog')) {
+                    return __sogResponse.then((r) => r.clone());
+                }
+                return __origFetch(input, init);
+            };
+            const createImage = (url) => {
+                const img = new Image();
+                img.src = url;
+                return img;
+            };
+
+            const url = new URL(location.href);
+
+            // Embedder-supplied defaults. URL params take precedence over the asset urls below,
+            // so an embed can still be overridden per-instance (e.g. `?skybox=` to preview a
+            // different sky). Inline `settings` is the exception: it wins over `?settings=`, so a
+            // published experience cannot be repointed at someone else's settings file.
+            const bootstrap = JSON.parse(document.getElementById('sse-bootstrap').textContent) ?? {};
+
+            const posterUrl = url.searchParams.get('poster') ?? bootstrap.posterUrl ?? null;
+            const skyboxUrl = url.searchParams.get('skybox') ?? bootstrap.skyboxUrl ?? null;
+            const collisionUrl =
+                url.searchParams.get('collision') ?? url.searchParams.get('voxel') ?? bootstrap.collisionUrl ?? null;
+            const settingsUrl = url.searchParams.get('settings') ?? bootstrap.settingsUrl ?? './settings.json';
+            const contentUrl = url.searchParams.get('content') ?? bootstrap.contentUrl ?? './scene.compressed.ply';
+            // the bootstrap's alone: a url param would let a link run any wasm in this origin
+            const gsafDecoderUrl = bootstrap.gsafDecoderUrl ?? null;
+            const zstdDecoderUrl = bootstrap.zstdDecoderUrl ?? null;
+
+            // Names the bootstrap's contentUrl when the url itself has no usable name (a data:
+            // uri, say) — the splat format is chosen by the name's extension. Ignored when a
+            // ?content= override replaces the url it describes.
+            const contentFilename = url.searchParams.has('content') ? null : (bootstrap.contentFilename ?? null);
+
+            const renderer = url.searchParams.has('webgl') ? 'webgl' : 'webgpu';
+
+            const budgetParam = url.searchParams.get('budget');
+            const budget = budgetParam !== null ? Number(budgetParam) : undefined;
+
+            // The engine's octree and lcc2 parsers fetch lod-meta.json and .lcc2 files themselves
+            // and ignore a prefetched response, so starting one here would download the metadata
+            // twice, and the spz parser cannot read a prefetched response. Every other splat
+            // parser consumes it, so they keep the head start. `isPrefetchable` in src/index.ts
+            // applies the same rule for embedders that do not pass `contents`.
+            const contentName = (
+                contentFilename ??
+                new URL(contentUrl, location.href).pathname.split('/').pop() ??
+                ''
+            ).toLowerCase();
+            const prefetchContent =
+                contentName !== 'lod-meta.json' && !contentName.endsWith('.lcc2') && !contentName.endsWith('.spz');
+
+            // createViewer's options, minus the container and the settings. The poster image and
+            // the content fetch start here, before the module bundle has arrived.
+            const sseOptions = {
+                contentUrl,
+                contentFilename,
+                posterUrl,
+                skyboxUrl,
+                collisionUrl,
+                gsafDecoderUrl,
+                zstdDecoderUrl,
+                poster: posterUrl && createImage(posterUrl),
+                contents: prefetchContent ? fetch(contentUrl) : undefined,
+                ui: !url.searchParams.has('noui'),
+                reticle: url.searchParams.has('reticle'),
+                // Q3 static hero lock (Neon order, 2/12): the published viewer opens on
+                // the exact hero composition with no auto-rotate. `noanim` pauses the
+                // anim controller (index.js: dt = 0 while cameraMode === 'anim' &&
+                // animationPaused), so a blanket `noanim: true` would ALSO freeze the
+                // reel animTrack on the capture URL — hence noanim is forced only when
+                // no ?settings= override is requested. The capture URL
+                // (?settings=settings-reel.json) keeps playing the animTrack.
+                noanim: url.searchParams.has('noanim') || !url.searchParams.has('settings'),
+                nofx: url.searchParams.has('nofx'),
+                hpr: url.searchParams.has('hpr')
+                    ? ['', '1', 'true', 'enable'].includes(url.searchParams.get('hpr'))
+                    : undefined,
+                ministats: url.searchParams.has('ministats'),
+                colorize: url.searchParams.has('colorize'),
+                renderer,
+                aa: url.searchParams.has('aa')
+                    ? ['', '1', 'true', 'enable'].includes(url.searchParams.get('aa'))
+                    : undefined,
+                stochastic: url.searchParams.has('stochastic')
+                    ? url.searchParams.get('stochastic') === 'mobile'
+                        ? 'mobile'
+                        : url.searchParams.get('stochastic') === 'off'
+                          ? 'off'
+                          : true
+                    : false,
+                splatSource: url.searchParams.get('splatSource') ?? undefined,
+                variant: url.searchParams.get('variant') ?? undefined,
+                budget,
+                framesInFlight: url.searchParams.has('fif') ? Number(url.searchParams.get('fif')) : undefined,
+                heatmap: url.searchParams.has('heatmap'),
+                fullload: url.searchParams.has('fullload'),
+                vr: url.searchParams.has('vr'),
+                debug: url.searchParams.has('debug'),
+                lang: url.searchParams.get('lang'),
+                // the standalone document is the one place the window.* hooks belong
+                exposeGlobals: true
+            };
+
+            window.sse = {
+                options: sseOptions,
+                settings: bootstrap.settings ?? fetch(settingsUrl).then((response) => response.json())
+            };
+        </script>
+    </head>
+    <body>
+        <!-- Application Script -->
+        <script type="module">
+            import { createViewer } from './index.js';
+
+            const { options, settings } = window.sse;
+
+            // the viewer builds its own subtree (canvas, ui, icons) inside the container; the
+            // standalone document's container is the page itself
+            // createViewer is async and returns a handle {app, state, events,
+            // seek, ...} (not the Viewer instance). Resolve the promise before
+            // exposing it, so reel-player.js never sees the pending promise.
+            createViewer({ container: document.body, settings, ...options }).then((viewer) => {
+                window.__ctViewer = viewer;
+            });
+        </script>
+        <!-- 180s studio reel player (adds a Play mode; default hero load untouched) -->
+        <script type="module" src="./reel-player.js"></script>
+        <!-- STANDALONE 180s REEL: autoplay — start the 180s animTrack as soon
+             as the viewer has its first frame. Silent reel (no audio), so no
+             autoplay block applies; the Play button stays as fallback. -->
+        <script>
+            (function () {
+                var t0 = Date.now();
+                var iv = setInterval(function () {
+                    var v = window.__ctViewer;
+                    if (v && v.state && v.state.loaded) {
+                        clearInterval(iv);
+                        if ((v.state.animationTime || 0) >= 179.95 && typeof v.seek === 'function') v.seek(0);
+                        v.state.animationPaused = false;
+                    } else if (Date.now() - t0 > 90000) {
+                        clearInterval(iv);
+                    }
+                }, 250);
+            })();
+        </script>
+
+        <!-- 4B hybrid skybox: mounts skydome.glb + sky-8k.webp behind the splats -->
+        <script type="module" src="./skydome-mount.js"></script>
+    </body>
+</html>
